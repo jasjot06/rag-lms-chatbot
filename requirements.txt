@@ -1,0 +1,58 @@
+# Direct dependencies of the RAG LMS Chatbot, pinned to the exact versions the
+# project was developed and tested with (Python 3.12.7, Windows 11).
+#
+#   pip install -r requirements.txt
+#
+# For a byte-for-byte copy of the original environment (all transitive
+# dependencies pinned too) use requirements-lock.txt instead.
+
+# --- Web application ---
+flask==3.1.3
+werkzeug==3.1.8
+flask-sqlalchemy==3.1.1
+flask-wtf==1.3.0
+flask-mail==0.10.0
+sqlalchemy==2.0.50
+psycopg2-binary==2.9.12
+python-dotenv==1.2.2
+apscheduler==3.11.2
+requests==2.34.2
+
+# --- Infrastructure clients ---
+redis==7.4.0
+kafka-python==3.0.1
+chromadb==1.5.9
+neo4j==6.2.0
+
+# --- LLM / RAG orchestration ---
+langchain==1.3.4
+langchain-core==1.4.0
+langchain-community==0.4.2
+langchain-classic==1.0.7
+langchain-chroma==1.1.0
+langchain-groq==1.1.2
+langchain-huggingface==1.2.2
+langchain-text-splitters==1.1.2
+langgraph==1.2.4
+groq==0.37.1
+mem0ai==2.0.11
+tiktoken==0.13.0
+
+# --- Embeddings, retrieval, reranking ---
+torch==2.12.0
+torchvision==0.27.0
+transformers==5.9.0
+huggingface-hub==1.17.0
+sentence-transformers==5.5.1
+FlashRank==0.2.10
+rank-bm25==0.2.2
+faiss-cpu==1.14.2
+numpy==2.4.6
+scikit-learn==1.8.0
+
+# --- Document & image processing ---
+pymupdf==1.27.2.3
+pypdf==6.12.2
+pdf2image==1.17.0
+easyocr==1.7.2
+pillow==12.2.0

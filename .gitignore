@@ -1,0 +1,41 @@
+# --- Secrets (never commit) ---
+.env
+google-credentials.json
+*.pem
+*.key
+
+# --- Python ---
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Runtime data (re-created automatically) ---
+chroma_data/
+chroma_vectorstore/
+vectorstore/
+semantic_cache_store/
+reranker_cache/
+record_manager_cache.db
+*.db
+*.sqlite
+*.sqlite3
+logs/
+*.log
+
+# --- Uploaded documents (only the sample corpus is tracked) ---
+documents/*
+!documents/.gitkeep
+# OCR/vision text files generated during ingestion
+*_ocr.txt
+*_vision.txt
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+__MACOSX/
+.vscode/
+.idea/
+.pids

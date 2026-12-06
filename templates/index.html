@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RAG Chatbot</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+</head>
+<body>
+
+  <!-- ✅ LOGIN/SIGNUP MODAL -->
+  <div id="authModal" class="auth-modal">
+    <div class="auth-container">
+      <h2 id="authTitle">🔐 Login</h2>
+      
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="email" id="email" placeholder="Email" style="display:none;">
+        <input type="password" id="password" placeholder="Password" required>
+        <button type="submit" class="auth-btn" id="authSubmitBtn">Login</button>
+      </form>
+      
+      <p id="toggleAuth" style="text-align: center; margin-top: 20px;">
+        Don't have an account? <a href="javascript:void(0)" onclick="toggleAuthMode()">Sign up</a>
+      </p>
+      <p id="authError" style="color: red; display:none; margin-top: 10px;"></p>
+    </div>
+  </div>
+
+  <!-- ✅ MAIN CHAT -->
+  <div id="chatContainer" style="display:none;">
+    <div class="chat-container">
+      <div class="chat-header">
+        <div class="header-left">
+         <span class="header-logo">🤖</span>
+         <span class="header-title">RAG Chatbot</span>
+        </div>
+        <div class="header-right">
+         <span id="userDisplay"></span>
+         <span id="rateLimitDisplay" style="font-size:12px; color:#94a3b8; background:#1e293b; padding:4px 10px; border-radius:20px; border:1px solid #334155;">🔢 50,000 tokens left</span>
+         <button id="docsBtn" onclick="openDocumentsModal()" class="hdr-btn hdr-btn-docs" style="display:none;">📁 Docs</button>
+         <button id="dashboardBtn" onclick="window.open('/admin-dashboard', '_blank')" class="hdr-btn hdr-btn-docs" style="display:none;">📊 Dashboard</button>
+         <button id="adminDocsBtn" onclick="window.open('/admin/documents-view', '_blank')" class="hdr-btn hdr-btn-docs" style="display:none;">📁 All Docs</button>
+         <button onclick="logout()" class="hdr-btn hdr-btn-logout">🚪 Logout</button>
+         <select id="translateLang" class="hdr-select">
+          <option value="">🌐 No Translation</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="hi">🇮🇳 Hindi</option>
+          <option value="pa">🇮🇳 Punjabi</option>
+          <option value="bn">🇮🇳 Bengali</option>
+          <option value="te">🇮🇳 Telugu</option>
+          <option value="mr">🇮🇳 Marathi</option>
+          <option value="ta">🇮🇳 Tamil</option>
+          <option value="gu">🇮🇳 Gujarati</option>
+          <option value="kn">🇮🇳 Kannada</option>
+          <option value="ml">🇮🇳 Malayalam</option>
+          <option value="or">🇮🇳 Odia</option>
+          <option value="as">🇮🇳 Assamese</option>
+          <option value="ur">🇮🇳 Urdu</option>
+          <option value="mai">🇮🇳 Maithili</option>
+          <option value="sa">🇮🇳 Sanskrit</option>
+         </select>
+        </div>
+      </div>
+   
+      <div class="chat-messages" id="messages"></div>
+   
+      <div class="chat-input">
+        <button id="micBtn" onclick="toggleMic()" title="Speak your question">🎤</button>
+        <label id="uploadBtn" title="Upload PDF">
+         📎
+        <input type="file" id="fileInput" accept=".pdf" style="display:none" onchange="uploadFile()" />
+        </label>
+        <input type="text" id="userInput" placeholder="Ask something or click 🎤 to speak..." />
+        <button id="sendBtn" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✅ DOCUMENTS MODAL -->
+  <div id="documentsModal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>📁 My Documents</h2>
+        <button class="modal-close" onclick="closeDocumentsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="documentsList" class="documents-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeDocumentsModal()" class="modal-btn-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT FEEDBACK MODAL -->
+  <div id="chatFeedbackModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:9999; justify-content:center; align-items:center;">
+    <div style="background:#1e293b; border:1px solid #334155; border-radius:16px; padding:28px; width:90%; max-width:500px;">
+      <h3 style="color:#60a5fa; font-size:16px; margin-bottom:16px;">👎 Provide Correct Answer</h3>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:11px; color:#64748b; text-transform:uppercase;">Question:</label>
+        <p id="chatFeedbackQuestion" style="background:#0f172a; padding:10px; border-radius:8px; font-size:13px; color:#e2e8f0; margin-top:4px; border:1px solid #334155;"></p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:11px; color:#64748b; text-transform:uppercase;">Wrong Answer:</label>
+        <p id="chatFeedbackOriginal" style="background:#0f172a; padding:10px; border-radius:8px; font-size:13px; color:#fca5a5; margin-top:4px; border:1px solid #334155; max-height:80px; overflow-y:auto;"></p>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:11px; color:#64748b; text-transform:uppercase;">✅ Correct Answer:</label>
+        <textarea 
+          id="chatCorrectAnswer"
+          placeholder="Type the correct answer..."
+          style="width:100%; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:10px; font-size:13px; min-height:100px; resize:vertical; outline:none; margin-top:4px; font-family:'Segoe UI',sans-serif;"
+        ></textarea>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button onclick="closeChatFeedbackModal()" style="padding:8px 18px; background:#334155; color:#e2e8f0; border:none; border-radius:8px; cursor:pointer; font-size:13px;">Cancel</button>
+        <button onclick="saveChatCorrection()" style="padding:8px 18px; background:linear-gradient(135deg,#1e40af,#1e3a8a); color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600;">✅ Save to Knowledge Base</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let isSignupMode = false;
+    let currentSession = "default_session";
+
+    // ✅ KAFKA: Track polling/lock state (single source of truth — no duplicate functions!)
+    let isRequestPending = false;
+    // ============================================================
+    // ✅ CSRF TOKEN HELPER
+    // ============================================================
+    window.csrfToken = "";
+
+    async function fetchCsrfToken() {
+      try {
+        const res = await fetch('/csrf-token');
+        const data = await res.json();
+        window.csrfToken = data.csrf_token;
+      } catch (e) {
+        console.error('CSRF token fetch error:', e);
+      }
+    }
+    marked.setOptions({ breaks: true, gfm: true });
+
+    // ============================================================
+    // ✅ INPUT LOCK / UNLOCK HELPERS
+    // ============================================================
+
+    function lockInput(message = "⏳ Processing...") {
+      const sendBtn = document.getElementById("sendBtn");
+      const userInput = document.getElementById("userInput");
+      const micBtn = document.getElementById("micBtn");
+      sendBtn.disabled = true;
+      sendBtn.textContent = "⏳";
+      sendBtn.style.opacity = "0.5";
+      sendBtn.style.cursor = "not-allowed";
+      userInput.disabled = true;
+      userInput.placeholder = message;
+      micBtn.disabled = true;
+      isRequestPending = true;
+    }
+
+    function unlockInput() {
+      const sendBtn = document.getElementById("sendBtn");
+      const userInput = document.getElementById("userInput");
+      const micBtn = document.getElementById("micBtn");
+      sendBtn.disabled = false;
+      sendBtn.textContent = "Send";
+      sendBtn.style.opacity = "1";
+      sendBtn.style.cursor = "pointer";
+      userInput.disabled = false;
+      userInput.placeholder = "Ask something or click 🎤 to speak...";
+      micBtn.disabled = false;
+      isRequestPending = false;
+      updateRateLimitDisplay();
+    }
+
+    async function updateRateLimitDisplay() {
+      try {
+        const res = await fetch('/rate-limit/status');
+        const data = await res.json();
+        if (data.error) return;
+
+        const remaining = data.tokens_remaining;
+        const used = data.tokens_used;
+        const limit = data.limit || 50000;
+        const display = document.getElementById('rateLimitDisplay');
+
+        if (!display) return;
+
+        // Change color based on remaining tokens
+        let color = '#94a3b8';
+        if (remaining <= 10000) color = '#f59e0b';   // yellow - getting low
+        if (remaining <= 5000)  color = '#ef4444';   // red - almost done
+
+        display.style.color = color;
+        display.innerHTML = `🔢 ${remaining.toLocaleString()} tokens left`;
+        display.title = `${used.toLocaleString()} tokens used out of ${limit.toLocaleString()} in this 4-hour session. Resets in ${data.reset_in_str || '4h 0m'}`;
+
+      } catch (e) {
+        console.error('Rate limit fetch error:', e);
+      }
+    }
+
+    // ============================================================
+    // ✅ SINGLE, CORRECT pollForResult — replaces the old duplicate
+    //    definitions. This is the ONLY version of this function now.
+    //    It always re-enables the input via unlockInput(), whether
+    //    the result arrives, errors out, or times out.
+    // ============================================================
+    async function pollForResult(requestId, targetLang, attempt = 0) {
+      const MAX_ATTEMPTS = 60;       // ~60 second max wait (60 * 1000ms)
+      const POLL_INTERVAL = 1000;    // Check every 1 second
+
+      if (attempt >= MAX_ATTEMPTS) {
+        document.getElementById("typing-indicator")?.remove();
+        addMessage("⏰ Request timed out. Please try again.", "bot");
+        unlockInput(); // ✅ critical — always unlock, even on timeout
+        return;
+      }
+
+      try {
+        const res = await fetch(`/chat/result/${requestId}`);
+        const data = await res.json();
+        if (data.done) {
+          const reply = data.reply;
+          const retrieval_info = data.retrieval_info || "";
+          const cache_source = data.cache_source || "";
+          const parts = data.parts || null;
+          console.log("DEBUG parts:", parts);
+          console.log("DEBUG parts:", parts);
+          const translated = await translateText(reply, targetLang);
+// ✅ Store options for HITL display
+          window.pendingOptions = data.options || [];
+          document.getElementById("typing-indicator")?.remove();
+          addMessage(reply, "bot", translated, targetLang, true, retrieval_info, cache_source, parts);
+          if (targetLang) speakText(translated, targetLang);
+
+          unlockInput(); // ✅ critical — re-enable Send/input/mic now that we're done
+
+        } else {
+          // Not ready yet — poll again after a short delay
+          setTimeout(() => pollForResult(requestId, targetLang, attempt + 1), POLL_INTERVAL);
+        }
+      } catch (e) {
+        console.error("Polling error:", e);
+        document.getElementById("typing-indicator")?.remove();
+        addMessage("❌ Error checking response status. Please try again.", "bot");
+        unlockInput(); // ✅ critical — never leave the UI stuck on a fetch error
+      }
+    }
+
+    // ============================================================
+    // ✅ CHECK IF USER IS LOGGED IN ON PAGE LOAD
+    // ============================================================
+    window.addEventListener('load', async () => {
+      window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); }; // ✅ preload voices
+      await fetchCsrfToken(); // ← ADD THIS LINE
+      try {
+          const response = await fetch('/current-user');
+          const data = await response.json();
+        
+        if (data.success) {
+          document.getElementById('authModal').style.display = 'none';
+          document.getElementById('chatContainer').style.display = 'block';
+          document.getElementById('userDisplay').textContent = `👤 ${data.user.username}`;
+  
+          if (data.user.is_admin) {
+            window.isAdmin = true;
+            document.getElementById('uploadBtn').style.display = 'flex';
+            document.getElementById('docsBtn').style.display = 'flex';
+            document.getElementById('dashboardBtn').style.display = 'flex';
+            document.getElementById('adminDocsBtn').style.display = 'flex';
+            document.getElementById('userDisplay').textContent = `👑 ${data.user.username} (Admin)`;
+            addMessage("Hi Admin! 👑 You can upload files, manage documents and view dashboard!", "bot");
+            updateRateLimitDisplay();
+          } else {
+            window.isAdmin = false;
+            document.getElementById('uploadBtn').style.display = 'none';
+            document.getElementById('docsBtn').style.display = 'none';
+            document.getElementById('dashboardBtn').style.display = 'none';
+            document.getElementById('userDisplay').textContent = `👤 ${data.user.username}`;
+            addMessage("Hi! Ask me anything or use 🎤 mic to speak!", "bot");
+            updateRateLimitDisplay();
+          }
+        } else {
+          document.getElementById('authModal').style.display = 'flex';
+          document.getElementById('chatContainer').style.display = 'none';
+        }
+      } catch (error) {
+        console.error('Error checking user:', error);
+        document.getElementById('authModal').style.display = 'flex';
+        document.getElementById('chatContainer').style.display = 'none';
+      }
+    });
+
+    // ============================================================
+    // ✅ AUTH FUNCTIONS
+    // ============================================================
+    function toggleAuthMode() {
+      isSignupMode = !isSignupMode;
+      const title = document.getElementById('authTitle');
+      const emailField = document.getElementById('email');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const toggle = document.getElementById('toggleAuth');
+      const errorDiv = document.getElementById('authError');
+      
+      document.getElementById('authForm').reset();
+      errorDiv.style.display = 'none';
+      
+      if (isSignupMode) {
+        title.textContent = '📝 Sign Up';
+        emailField.style.display = 'block';
+        emailField.required = true;
+        submitBtn.textContent = 'Create Account';
+        toggle.innerHTML = 'Already have an account? <a href="javascript:void(0)" onclick="toggleAuthMode()">Login</a>';
+      } else {
+        title.textContent = '🔐 Login';
+        emailField.style.display = 'none';
+        emailField.required = false;
+        submitBtn.textContent = 'Login';
+        toggle.innerHTML = 'Don\'t have an account? <a href="javascript:void(0)" onclick="toggleAuthMode()">Sign up</a>';
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const errorDiv = document.getElementById('authError');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      
+      if (!username || !password) {
+        errorDiv.textContent = '❌ Please fill in all fields!';
+        errorDiv.style.display = 'block';
+        return;
+      }
+      if (isSignupMode && !email) {
+        errorDiv.textContent = '❌ Email is required for signup!';
+        errorDiv.style.display = 'block';
+        return;
+      }
+      
+      const endpoint = isSignupMode ? '/signup' : '/login';
+      const payload = isSignupMode ? { username, email, password } : { username, password };
+      
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Please wait...';
+      
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          errorDiv.style.display = 'none';
+          await fetchCsrfToken();
+          document.getElementById('authModal').style.display = 'none';
+          document.getElementById('chatContainer').style.display = 'block';
+          document.getElementById('authForm').reset();
+          isSignupMode = false;
+  
+          if (data.user.is_admin) {
+            window.isAdmin = true;
+            document.getElementById('uploadBtn').style.display = 'flex';
+            document.getElementById('docsBtn').style.display = 'flex';
+            document.getElementById('dashboardBtn').style.display = 'flex';
+            document.getElementById('adminDocsBtn').style.display = 'flex';
+            document.getElementById('userDisplay').textContent = `👑 ${data.user.username} (Admin)`;
+            addMessage("Hi Admin! 👑 You can upload files, manage documents and view dashboard!", "bot");
+            updateRateLimitDisplay()
+          } else {
+            window.isAdmin = false;
+            document.getElementById('uploadBtn').style.display = 'none';
+            document.getElementById('docsBtn').style.display = 'none';
+            document.getElementById('dashboardBtn').style.display = 'none';
+            document.getElementById('userDisplay').textContent = `👤 ${data.user.username}`;
+            addMessage("Hi! Ask me anything or use 🎤 mic to speak!", "bot");
+            updateRateLimitDisplay()
+          }
+        } else {
+          errorDiv.textContent = `❌ ${data.message}`;
+          errorDiv.style.display = 'block';
+        }
+      } catch (error) {
+        errorDiv.textContent = `❌ Error: ${error.message}`;
+        errorDiv.style.display = 'block';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isSignupMode ? 'Create Account' : 'Login';
+      }
+    }
+
+    async function logout() {
+      try {
+        await fetch('/logout', { 
+            method: 'POST',
+            headers: { "X-CSRFToken": csrfToken }  // ← ADD THIS
+      });
+        location.reload();
+      } catch (error) {
+        location.reload();
+      }
+    }
+
+    // ============================================================
+    // ✅ MIC
+    // ============================================================
+    let recognition = null;
+    let isListening = false;
+ 
+    function setupMic() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Sorry, your browser doesn't support voice input. Please use Chrome.");
+        return null;
+      }
+      const rec = new SpeechRecognition();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = 'en-US';
+      rec.onstart = () => {
+        isListening = true;
+        document.getElementById("micBtn").classList.add("mic-active");
+        document.getElementById("micBtn").innerHTML = "🔴";
+        document.getElementById("userInput").placeholder = "Listening...";
+      };
+      rec.onresult = (event) => {
+        const transcript = Array.from(event.results).map(r => r[0].transcript).join('');
+        document.getElementById("userInput").value = transcript;
+      };
+      rec.onend = () => {
+        isListening = false;
+        document.getElementById("micBtn").classList.remove("mic-active");
+        document.getElementById("micBtn").innerHTML = "🎤";
+        document.getElementById("userInput").placeholder = "Ask something or click 🎤 to speak...";
+        const text = document.getElementById("userInput").value.trim();
+        if (text) sendMessage();
+      };
+      rec.onerror = () => {
+        isListening = false;
+        document.getElementById("micBtn").classList.remove("mic-active");
+        document.getElementById("micBtn").innerHTML = "🎤";
+        document.getElementById("userInput").placeholder = "Ask something or click 🎤 to speak...";
+      };
+      return rec;
+    }
+ 
+    function toggleMic() {
+      if (isRequestPending) return; // Don't allow mic while waiting
+      if (!recognition) recognition = setupMic();
+      if (!recognition) return;
+      if (isListening) {
+        recognition.stop();
+      } else {
+        document.getElementById("userInput").value = "";
+        recognition.start();
+      }
+    }
+
+    // ============================================================
+    // ✅ TRANSLATION & TTS
+    // ============================================================
+    async function translateText(text, targetLang) {
+      if (!targetLang) return text;
+      try {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        return data[0].map(item => item[0]).join('');
+      } catch (e) {
+        return text;
+      }
+    }
+ 
+    function speakText(text, lang) {
+    window.speechSynthesis.cancel();
+    const plain = text.replace(/[#*`_~>\-]/g, '').replace(/\n/g, ' ');
+    const utterance = new SpeechSynthesisUtterance(plain);
+    utterance.lang = lang || 'en-US';
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    // ✅ Check if voice available for this language
+    const voices = window.speechSynthesis.getVoices();
+    const langCode = lang ? lang.split('-')[0] : 'en';
+    const hasVoice = voices.some(v => v.lang.startsWith(langCode));
+
+    if (!hasVoice && lang && lang !== 'en') {
+        showChatNotification(`⚠️ Text-to-speech not available for ${lang} on your device.`);
+        return;
+    }
+
+    window.speechSynthesis.speak(utterance);
+  }
+    // ============================================================
+    // ✅ UI HELPERS
+    // ============================================================
+    function getTime() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+ 
+    function typewriterEffect(element, html, speed = 8) {
+      const temp = document.createElement('div');
+      temp.innerHTML = html;
+      const fullText = temp.innerHTML;
+      element.innerHTML = '';
+      let i = 0;
+      const interval = setInterval(() => {
+        element.innerHTML = fullText.substring(0, i);
+        i += 3;
+        if (i >= fullText.length) {
+          element.innerHTML = fullText;
+          clearInterval(interval);
+        }
+      }, speed);
+    }
+ 
+    function addMessage(text, sender, translatedText, lang, useTypewriter = false, retrieval_info = "", cache_source = "", parts = null) {
+      const box = document.getElementById("messages");
+      if (!box) return;
+      
+      const wrapper = document.createElement("div");
+      wrapper.className = `message-wrapper ${sender}-wrapper`;
+      const avatar = document.createElement("div");
+      avatar.className = `avatar ${sender}-avatar`;
+      avatar.textContent = sender === 'bot' ? '🤖' : '🧑';
+      const contentCol = document.createElement("div");
+      contentCol.className = "content-col";
+      const div = document.createElement("div");
+      div.className = `message ${sender}-message`;
+      const displayText = translatedText || text;
+ 
+      if (sender === 'bot') {
+        const rendered = marked.parse(displayText);
+        if (useTypewriter) {
+          typewriterEffect(div, rendered);
+        } else {
+          div.innerHTML = rendered;
+        }
+      } else {
+        div.textContent = displayText;
+      }
+ 
+      const timestamp = document.createElement("div");
+      timestamp.className = "timestamp";
+      timestamp.textContent = getTime();
+      contentCol.appendChild(div);
+      contentCol.appendChild(timestamp);
+ 
+      if (sender === 'bot' && retrieval_info) {
+        const infoDiv = document.createElement("div");
+        infoDiv.className = "retrieval-info";
+        infoDiv.innerHTML = `<small>${retrieval_info}</small>`;
+        contentCol.appendChild(infoDiv);
+      }
+ 
+      if (sender === 'bot' && cache_source && cache_source !== 'NONE') {
+        const cacheDiv = document.createElement("div");
+        cacheDiv.className = "cache-badge";
+        let emoji = '⚡';
+        if (cache_source.includes('REDIS')) emoji = '🚀';
+        if (cache_source.includes('SEMANTIC')) emoji = '🧠';
+        if (cache_source.includes('KAFKA')) emoji = '📨';
+        if (cache_source.includes('GENERAL')) emoji = '💡';
+        cacheDiv.textContent = `${emoji} ${cache_source}`;
+        contentCol.appendChild(cacheDiv);
+      }
+      // ✅ Escalation UI for low-confidence parts
+      if (sender === 'bot' && Array.isArray(parts) && parts.length > 0) {
+        const lowConfidenceParts = parts.filter(p => p.low_confidence);
+        lowConfidenceParts.forEach((part) => {
+          const escalateBox = document.createElement("div");
+          escalateBox.innerHTML = `
+            <div style="margin-top:8px;padding:10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;">
+              <div style="color:#92400e;font-size:0.9em;margin-bottom:6px;">⚠️ Not confident about: <strong>${part.question}</strong></div>
+              <button class="escalate-btn" style="background:#f59e0b;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Get help from an admin</button>
+              <div class="escalate-form" style="display:none;margin-top:8px;">
+                <input type="email" class="escalate-email" placeholder="Your email address" style="padding:6px;border:1px solid #ccc;border-radius:6px;width:200px;" />
+                <button class="escalate-submit" style="background:#3b82f6;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;margin-left:6px;">Send to admin</button>
+                <div class="escalate-status" style="margin-top:6px;font-size:0.85em;"></div>
+              </div>
+            </div>
+          `;
+          contentCol.appendChild(escalateBox);
+
+          const btn = escalateBox.querySelector(".escalate-btn");
+          const form = escalateBox.querySelector(".escalate-form");
+          const emailInput = escalateBox.querySelector(".escalate-email");
+          const submitBtn = escalateBox.querySelector(".escalate-submit");
+          const statusDiv = escalateBox.querySelector(".escalate-status");
+
+          btn.onclick = () => {
+            form.style.display = "block";
+            btn.style.display = "none";
+          };
+
+          submitBtn.onclick = async () => {
+            const email = emailInput.value.trim();
+            if (!email || !email.includes('@')) {
+              statusDiv.textContent = "Please enter a valid email.";
+              return;
+            }
+            submitBtn.disabled = true;
+            statusDiv.textContent = "Sending...";
+            try {
+              const res = await fetch("/escalate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  email: email,
+                  question: part.question,
+                  ai_answer: part.answer
+                })
+              });
+              const result = await res.json();
+              if (result.success) {
+                statusDiv.textContent = "✅ Sent! You'll get an email once an admin replies.";
+              } else {
+                statusDiv.textContent = "❌ " + (result.message || "Something went wrong.");
+                submitBtn.disabled = false;
+              }
+            } catch (e) {
+              statusDiv.textContent = "❌ Failed to send. Please try again.";
+              submitBtn.disabled = false;
+            }
+          };
+        });
+      }
+ 
+      if (sender === 'bot') {
+        wrapper.appendChild(avatar);
+        wrapper.appendChild(contentCol);
+      } else {
+        wrapper.appendChild(contentCol);
+        wrapper.appendChild(avatar);
+      }
+ 
+      if (sender === 'bot') {
+        const controls = document.createElement("div");
+        controls.className = "msg-controls";
+        const speakBtn = document.createElement("button");
+        speakBtn.className = "icon-btn";
+        speakBtn.title = "Read aloud";
+        speakBtn.innerHTML = "🔊";
+        speakBtn.onclick = () => speakText(displayText, lang);
+        const stopBtn = document.createElement("button");
+        stopBtn.className = "icon-btn";
+        stopBtn.title = "Stop speaking";
+        stopBtn.innerHTML = "⏹️";
+        stopBtn.onclick = () => window.speechSynthesis.cancel();
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "icon-btn";
+        copyBtn.title = "Copy";
+        copyBtn.innerHTML = "📋";
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(displayText);
+          copyBtn.innerHTML = "✅";
+          setTimeout(() => copyBtn.innerHTML = "📋", 1500);
+        };
+        controls.appendChild(speakBtn);
+        controls.appendChild(stopBtn);
+        controls.appendChild(copyBtn);
+
+        if (window.isAdmin) {
+          const thumbsUp = document.createElement("button");
+          thumbsUp.className = "icon-btn";
+          thumbsUp.title = "Mark as correct";
+          thumbsUp.innerHTML = "👍";
+          thumbsUp.style.color = "#22c55e";
+          thumbsUp.onclick = () => submitChatFeedback(window.lastUserMessage, displayText, 'thumbs_up', thumbsUp);
+          const thumbsDown = document.createElement("button");
+          thumbsDown.className = "icon-btn";
+          thumbsDown.title = "Mark as incorrect";
+          thumbsDown.innerHTML = "👎";
+          thumbsDown.style.color = "#ef4444";
+          thumbsDown.onclick = () => submitChatFeedback(window.lastUserMessage, displayText, 'thumbs_down', thumbsDown);
+          controls.appendChild(thumbsUp);
+          controls.appendChild(thumbsDown);
+        }
+        contentCol.appendChild(controls);
+
+        // ✅ HITL: Show clickable follow-up options
+        if (window.pendingOptions && window.pendingOptions.length > 0) {
+          const optionsDiv = document.createElement("div");
+          optionsDiv.style.cssText = `
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+          `;
+          window.pendingOptions.forEach(option => {
+            const btn = document.createElement("button");
+            btn.textContent = option;
+            btn.style.cssText = `
+              background: #1e293b;
+              color: #60a5fa;
+              border: 1px solid #334155;
+              padding: 6px 14px;
+              border-radius: 20px;
+              font-size: 12px;
+              cursor: pointer;
+              transition: all 0.2s;
+            `;
+            btn.onmouseover = () => {
+              btn.style.background = '#1e40af';
+              btn.style.color = 'white';
+            };
+            btn.onmouseout = () => {
+              btn.style.background = '#1e293b';
+              btn.style.color = '#60a5fa';
+            };
+            btn.onclick = () => {
+              const numberMatch = option.match(/^(\d+)\.\s/);
+              document.getElementById('userInput').value = numberMatch ? numberMatch[1] : option;
+              optionsDiv.remove();
+              sendMessage();
+            };
+            optionsDiv.appendChild(btn);
+          });
+          contentCol.appendChild(optionsDiv);
+          window.pendingOptions = [];
+        }
+      }
+      box.appendChild(wrapper);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ============================================================
+    // ✅ FILE UPLOAD
+    // ============================================================
+    async function uploadFile() {
+      const fileInput = document.getElementById("fileInput");
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const isPdf = file.name.toLowerCase().endsWith(".pdf") && file.type === "application/pdf";
+      if (!isPdf) {
+        addMessage("❌ Only PDF files are allowed.", "bot");
+        fileInput.value = "";
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+       addMessage(`📎 Uploading "${file.name}"...`, "user");
+      const box = document.getElementById("messages");
+      const thinking = document.createElement("div");
+      thinking.className = "message-wrapper bot-wrapper";
+      thinking.id = "upload-indicator";
+      thinking.innerHTML = `<div class="avatar bot-avatar">🤖</div><div class="message bot-message typing-dots"><span></span><span></span><span></span></div>`;
+      box.appendChild(thinking);
+      box.scrollTop = box.scrollHeight;
+      try {
+        const res = await fetch("/upload", { 
+          method: "POST", 
+          headers: { "X-CSRFToken": csrfToken },
+          body: formData 
+      });
+
+        const data = await res.json();
+
+        if (!data.success) {
+          document.getElementById("upload-indicator")?.remove();
+          addMessage(`❌ ${data.message}`, "bot");
+          fileInput.value = "";
+          return;
+        }
+
+        if (data.done) {
+          // Kafka unavailable — already finished synchronously
+          document.getElementById("upload-indicator")?.remove();
+          addMessage(data.message, "bot");
+          fileInput.value = "";
+          return;
+        }
+
+        // Queued on Kafka — keep polling until real ingestion finishes
+        addMessage(data.message, "bot");
+        pollForUploadResult(data.request_id, file.name);
+
+      } catch (e) {
+        document.getElementById("upload-indicator")?.remove();
+        addMessage("❌ Upload failed. Please try again.", "bot");
+      }
+      fileInput.value = "";
+    }
+
+    async function pollForUploadResult(requestId, displayName, attempt = 0) {
+      const MAX_ATTEMPTS = 300;   // ~2 minutes for slower PDFs
+      const POLL_INTERVAL = 1000;
+
+      if (attempt >= MAX_ATTEMPTS) {
+        document.getElementById("upload-indicator")?.remove();
+        addMessage(`⏰ Processing "${displayName}" is taking longer than expected. Check Docs shortly.`, "bot");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/upload/result/${requestId}`);
+        const data = await res.json();
+
+        if (data.done) {
+          document.getElementById("upload-indicator")?.remove();
+          addMessage(data.success ? data.message : `❌ ${data.message}`, "bot");
+          return;
+        }
+
+        setTimeout(() => pollForUploadResult(requestId, displayName, attempt + 1), POLL_INTERVAL);
+      } catch (e) {
+    // ✅ Don't give up on a single failed attempt (e.g. server mid-restart) —
+    // just retry, same as a normal poll. Only truly stop once MAX_ATTEMPTS
+    // is exhausted (handled at the top of this function).
+      console.warn(`Upload poll attempt ${attempt} failed, retrying:`, e);
+      setTimeout(() => pollForUploadResult(requestId, displayName, attempt + 1), POLL_INTERVAL);
+      }
+    }
+
+    // ============================================================
+    // ✅ SEND MESSAGE — KAFKA INTEGRATED (single, clean implementation)
+    // ============================================================
+    async function sendMessage() {
+      if (isRequestPending) return; // ✅ guard against double-sends while waiting
+
+      const input = document.getElementById("userInput");
+      const text = input.value.trim();
+      if (!text) return;
+      window.lastUserMessage = text;
+
+      const targetLang = document.getElementById("translateLang").value;
+      addMessage(text, "user");
+      input.value = "";
+
+      lockInput("⏳ Processing..."); // ✅ lock immediately on send
+
+      const box = document.getElementById("messages");
+      const typingWrapper = document.createElement("div");
+      typingWrapper.className = "message-wrapper bot-wrapper";
+      typingWrapper.id = "typing-indicator";
+      typingWrapper.innerHTML = `
+        <div class="avatar bot-avatar">🤖</div>
+        <div class="message bot-message typing-dots">
+          <span></span><span></span><span></span>
+        </div>`;
+      box.appendChild(typingWrapper);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch("/chat", {
+            method: "POST",
+            headers: { 
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfToken           // ← ADD THIS
+          },
+          body: JSON.stringify({ message: text, session_id: currentSession })
+     });
+
+        const data = await res.json();
+
+        if (data.error === 'not_authenticated') {
+          document.getElementById("typing-indicator")?.remove();
+          addMessage('Session expired. Please login again.', "bot");
+          setTimeout(() => location.reload(), 2000);
+          return; // page is reloading anyway, no need to unlock
+        }
+
+        if (data.error === 'request_pending') {
+          document.getElementById("typing-indicator")?.remove();
+          addMessage(data.reply, "bot");
+          unlockInput(); // ✅ unlock — nothing is actually in flight from this call
+          return;
+        }
+
+        if (data.error === 'rate_limit_exceeded') {
+          document.getElementById("typing-indicator")?.remove();
+          addMessage(data.reply, "bot");
+          unlockInput(); // ✅ unlock — rate limited, nothing queued
+          return;
+        }
+
+        // ✅ If done=true, it was a cache hit - show immediately
+        // ✅ If done=true, it was a cache hit - show immediately
+        if (data.done) {
+          const reply = data.reply;
+          const retrieval_info = data.retrieval_info || "";
+          const cache_source = data.cache_source || "";
+          const parts = data.parts || null;
+          const translated = await translateText(reply, targetLang);
+
+          // ✅ Store options for HITL display
+          window.pendingOptions = data.options || [];
+          document.getElementById("typing-indicator")?.remove();
+          addMessage(reply, "bot", translated, targetLang, true, retrieval_info, cache_source, parts);
+
+          if (targetLang) speakText(translated, targetLang);
+
+          unlockInput();
+          return;
+        }
+
+        // ✅ If done=false, it went to the Kafka queue - start polling for the result
+        if (data.request_id) {
+          pollForResult(data.request_id, targetLang, 0);
+          // Note: do NOT unlock here — pollForResult() unlocks once the
+          // result arrives, errors, or times out.
+          return;
+        }
+
+        // Fallback: something unexpected came back with no request_id and no done flag
+        document.getElementById("typing-indicator")?.remove();
+        addMessage(data.reply || "Something went wrong. Please try again.", "bot");
+        unlockInput();
+
+      } catch (e) {
+        document.getElementById("typing-indicator")?.remove();
+        addMessage("Error getting response. Please try again.", "bot");
+        unlockInput(); // ✅ critical — never leave it locked on a network error
+      }
+    }
+
+    // ============================================================
+    // ✅ DOCUMENTS MODAL
+    // ============================================================
+    function openDocumentsModal() {
+      document.getElementById('documentsModal').style.display = 'flex';
+      loadDocuments();
+    }
+
+    function closeDocumentsModal() {
+      document.getElementById('documentsModal').style.display = 'none';
+    }
+
+    async function loadDocuments() {
+      try {
+        const response = await fetch('/documents');
+        const data = await response.json();
+        if (data.success) {
+          displayDocuments(data.files);
+        } else {
+          document.getElementById('documentsList').innerHTML = `<p style="color: red;">❌ ${data.message}</p>`;
+        }
+      } catch (error) {
+        document.getElementById('documentsList').innerHTML = `<p style="color: red;">❌ Error loading documents: ${error.message}</p>`;
+      }
+    }
+
+    function displayDocuments(files) {
+      const list = document.getElementById('documentsList');
+      if (files.length === 0) {
+        list.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">📭 No documents uploaded yet. Upload one to get started!</p>';
+        return;
+      }
+      let html = '<div class="documents-list">';
+      files.forEach(file => {
+        html += `
+          <div class="doc-item">
+            <div class="doc-info">
+              <div class="doc-name">📄 ${file.name}</div>
+              <div class="doc-meta">
+                <span>📊 ${file.size}</span>
+                <span>📦 ${file.chunks} chunks</span>
+                <span>🏷️ ${file.version || 'v1'}</span>
+                <span>⏰ ${new Date(file.uploaded).toLocaleDateString()}</span>
+              </div>
+            </div>
+            <div class="doc-actions">
+              <button onclick="openFile('${file.name}')" class="doc-btn doc-open-btn" title="Open file">👁️ View</button>
+              <button onclick="deleteFile('${file.name}')" class="doc-btn doc-delete-btn" title="Delete file">🗑️ Delete</button>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      list.innerHTML = html;
+    }
+
+    async function deleteFile(filename) {
+    if (!confirm(`Are you sure you want to delete "${filename}"?`)) return;
+        try {
+          const response = await fetch(`/documents/${filename}`, {
+           method: 'DELETE',
+           headers: { "X-CSRFToken": window.csrfToken }
+        });
+        const data = await response.json();
+        if (data.success) {
+           alert('✅ ' + data.message);
+           loadDocuments();
+        } else {
+           alert('❌ ' + data.message);
+        }
+        } catch (error) {
+          alert('❌ Error deleting file: ' + error.message);
+        }
+    }
+
+    function openFile(filename) {
+      const fileExt = filename.split('.').pop().toLowerCase();
+      const viewUrl = `/view_document/${encodeURIComponent(filename)}`;
+      if (['pdf', 'txt'].includes(fileExt)) {
+        window.open(viewUrl, '_blank');
+      } else if (['jpg', 'jpeg', 'png', 'bmp', 'gif'].includes(fileExt)) {
+        const imageModal = document.createElement('div');
+        const img = document.createElement('img');
+        img.src = viewUrl;
+        imageModal.appendChild(img);
+        imageModal.onclick = () => imageModal.remove();
+        document.body.appendChild(imageModal);
+      } else {
+        alert('❌ Cannot preview this file type');
+      }
+    }
+
+    document.addEventListener('click', function(event) {
+      const modal = document.getElementById('documentsModal');
+      if (event.target === modal) closeDocumentsModal();
+    });
+
+    // ============================================================
+    // ✅ CHAT FEEDBACK
+    // ============================================================
+    let chatFeedbackData = {};
+
+    async function submitChatFeedback(question, answer, type, btnElement) {
+      if (!question) {
+        showChatNotification('❌ No question found!');
+        return;
+      }
+      if (type === 'thumbs_up') {
+        try {
+          const response = await fetch('/admin/feedback', {
+            method: 'POST',
+            headers: {
+               'Content-Type': 'application/json',
+               'X-CSRFToken': csrfToken             // ← ADD THIS
+         },
+           body: JSON.stringify({ question, original_answer: answer, feedback_type: 'thumbs_up' })
+        });
+          const data = await response.json();
+          if (data.success) {
+            btnElement.innerHTML = '✅';
+            btnElement.disabled = true;
+            showChatNotification('👍 Marked as correct!');
+          } else {
+            showChatNotification('❌ ' + data.message);
+          }
+        } catch (error) {
+          showChatNotification('❌ Error: ' + error.message);
+        }
+      } else {
+        chatFeedbackData = { question, answer };
+        document.getElementById('chatFeedbackQuestion').textContent = question || 'N/A';
+        document.getElementById('chatFeedbackOriginal').textContent = answer || 'N/A';
+        document.getElementById('chatCorrectAnswer').value = '';
+        document.getElementById('chatFeedbackModal').style.display = 'flex';
+      }
+    }
+
+    async function saveChatCorrection() {
+      const correctAnswer = document.getElementById('chatCorrectAnswer').value.trim();
+      if (!correctAnswer) {
+        showChatNotification('❌ Please provide correct answer!');
+        return;
+      }
+      try {
+        const response = await fetch('/admin/feedback', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken             // ← ADD THIS
+       },
+       body: JSON.stringify({
+         question: chatFeedbackData.question,
+         original_answer: chatFeedbackData.answer,
+         feedback_type: 'thumbs_down',
+         correct_answer: correctAnswer
+      })
+      });
+        const data = await response.json();
+        if (data.success) {
+          closeChatFeedbackModal();
+          showChatNotification('✅ Correct answer added to knowledge base!');
+        } else {
+          showChatNotification('❌ ' + data.message);
+        }
+      } catch (error) {
+        showChatNotification('❌ Error: ' + error.message);
+      }
+    }
+
+    function closeChatFeedbackModal() {
+      document.getElementById('chatFeedbackModal').style.display = 'none';
+      chatFeedbackData = {};
+    }
+
+    function showChatNotification(message) {
+      const notif = document.createElement('div');
+      notif.style.cssText = `
+        position: fixed; top: 20px; right: 20px;
+        background: #1e293b; color: white;
+        padding: 12px 20px; border-radius: 10px;
+        font-size: 13px; z-index: 99999;
+        border: 1px solid #334155;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      `;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      setTimeout(() => notif.remove(), 3000);
+    }
+
+    // Also enable Enter key to send (was missing — quality-of-life addition)
+    document.getElementById('userInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !isRequestPending) {
+        sendMessage();
+      }
+    });
+  </script>
+</body>
+</html> 
